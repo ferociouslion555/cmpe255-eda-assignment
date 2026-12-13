@@ -114,14 +114,14 @@ Fill in this table after running the agent (the Part 1 column is already complet
 | Time to a first complete EDA | about 1 day of work | _minutes_ |
 | Structural missingness of `last_review` identified | Yes (Section 3.1) | _yes/no, cell #_ |
 | Invalid values handled ($0 price, min nights > 365) | Removed, logged in Table 6 | _…_ |
-| Anomaly method | IQR + Isolation Forest + LOF, majority vote | _…_ |
+| Anomaly method | IQR + Isolation Forest + LOF, majority vote (133 removed) | _…_ |
 | Imputation choice justified by an experiment | Yes, masked benchmark (Table 9) | _…_ |
 | Clustering | Spatial + behavioural K-Means, silhouette-selected | _…_ |
 | Leakage control (target encoding, split before encoding) | Out-of-fold encoding after split | _…_ |
 | Time series: chronological split | Yes | _…_ |
-| Time series: faults vs genuine episodes distinguished | Yes (Section 5) | _…_ |
-| Best hold-out score (Airbnb, RMSE log) | see main README | _…_ |
-| Best hold-out score (Beijing, RMSE µg/m³) | see main README | _…_ |
+| Time series: faults vs genuine episodes distinguished | Yes: stuck-sensor, PM2.5 > PM10 with cross-station check, Hampel; Isolation Forest only diagnostic (Section 5) | _…_ |
+| Best hold-out score (Airbnb, RMSE on log price) | 0.405 (R² 0.650), HistGradientBoosting; AutoViML XGBoost 0.42 | _…_ |
+| Best hold-out score (Beijing, RMSE µg/m³, 24 h ahead) | 78.9 (R² 0.25), AutoViML random forest; persistence 96.5 | _…_ |
 | Errors the agent made and fixed itself | — | _…_ |
 | Errors a human had to catch | — | _…_ |
 

@@ -296,7 +296,7 @@ A single rule is unreliable for a target this skewed, so three detectors vote:
 2. **Isolation Forest** on a standardised multivariate view (log price, log minimum nights, availability, review rate, location).
 3. **Local Outlier Factor (LOF)** on the same view, which captures *local* density anomalies such as a listing priced far above its immediate neighbours.
 
-A listing is removed when at least two detectors agree.
+A listing is removed when at least two detectors agree. Table 7 reports the overlap between detectors, and Figure 8 plots the removed listings against the retained ones.
 """)
 code(r'''
 from sklearn.ensemble import IsolationForest

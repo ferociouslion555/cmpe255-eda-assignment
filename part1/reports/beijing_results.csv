@@ -1,0 +1,10 @@
+model,RMSE,MAE,R2,RMSE (log),train s
+Persistence (t),96.506,64.088,-0.122,1.237,
+24-h mean,98.482,69.644,-0.169,1.237,
+Climatology (month x hour),88.165,62.966,0.063,1.154,
+Ridge,80.731,55.975,0.215,1.142,0.081
+HistGradientBoosting (default),80.622,54.072,0.217,1.033,0.664
+"HistGradientBoosting, log target (rejected)",90.454,56.184,0.014,1.023,
+AutoViML - Random Forest,78.9,55.168,0.25,1.054,159.862
+AutoViML - XGBoost,81.831,56.67,0.193,1.083,2766.459
+AutoViML - XGBoost (AutoViML ensemble),79.358,55.342,0.241,1.063,

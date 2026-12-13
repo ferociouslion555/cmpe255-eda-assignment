@@ -244,7 +244,7 @@ md(r"""
 
 Extreme PM2.5 values in Beijing are mostly real (winter smog episodes) and are exactly what a forecast must capture. Anomaly handling therefore targets **measurement faults**, not large values:
 
-1. **Stuck sensor** — a pollutant repeating the identical value for ≥ 6 consecutive hours.
+1. **Stuck sensor** — PM2.5, PM10, NO₂ or O₃ repeating the identical value for ≥ 6 consecutive hours *above* its 5th percentile. Repeated values near the lower detection limit (3 µg/m³ for PM2.5, the series minimum) are genuine clean-air readings and are kept. CO (reported in 100 µg/m³ steps) and SO₂ (mostly 2–4 µg/m³) have such coarse resolution that identical consecutive values are normal, so the rule is not applied to them.
 2. **Physical inconsistency** — PM2.5 is a subset of PM10, so PM2.5 > 1.2 × PM10 (with an absolute margin of 10 µg/m³) means at least one reading is wrong. To decide which, the Dongsi PM2.5 value is compared with the median PM2.5 of the other 11 stations at the same hour. If the ratio lies inside the central 95% range observed in consistent hours, PM2.5 is kept and only PM10 is cleared; otherwise both are cleared.
 3. **Instrument limits** — O₃ above 500 µg/m³ (far above any recorded Beijing hourly value) and CO at the 10,000 µg/m³ ceiling are flagged.
 4. **Hampel filter** — an isolated spike that deviates from the centred 13-hour median by more than 6 scaled MADs *and* returns to baseline within 2 hours.
@@ -256,11 +256,12 @@ code(r'''
 df = raw.copy()
 flags = pd.DataFrame(False, index=df.index, columns=["stuck", "inconsistent", "limit", "hampel"])
 
-for c in POLL:
+for c in ["PM2.5", "PM10", "NO2", "O3"]:
     same = df[c].diff().eq(0)
     run_id = same.ne(same.shift()).cumsum()
     run_len = same.groupby(run_id).transform("sum")
-    stuck = same & (run_len >= 5)                        # 5 equal diffs = 6 identical values
+    floor = df[c].quantile(0.05)                         # detection-limit plateaus are real readings
+    stuck = same & (run_len >= 5) & (df[c] > floor)      # 5 equal diffs = 6 identical values
     flags["stuck"] |= stuck if c == "PM2.5" else False
     df.loc[stuck, c] = np.nan
     if c != "PM2.5": print(f"{c}: {int(stuck.sum())} stuck values")
@@ -407,7 +408,7 @@ md(OBS["impute_bench"])
 
 md(r"""
 ### 6.2 Final imputation
-Following Table 8, the cleaned series is filled with a **hybrid rule**: linear interpolation for gaps of up to 3 hours, and the iterative multivariate imputer for longer gaps. Weather variables are interpolated in time; wind direction is forward-filled (a categorical value cannot be averaged).
+Following Table 8, the cleaned series is filled with a **hybrid rule**: linear interpolation for gaps of up to 3 hours, where neighbouring values in time are the best evidence, and the KNN imputer (k = 10, using co-pollutants, weather and hour) for longer gaps, where it has the lowest error. Weather variables are interpolated in time; wind direction is forward-filled (a categorical value cannot be averaged).
 """)
 code(r'''
 SHORT = 3
@@ -423,10 +424,9 @@ for c in MET:
 clean["wd"] = clean["wd"].ffill().bfill()
 
 LBc = np.log1p(clean[POLL + MET].clip(lower=0))
-lin_pm = LBc["PM2.5"].interpolate(limit_direction="both")
-M = pd.concat([LBc, ctx], axis=1).assign(pm_prev=lin_pm.shift(1).bfill(), pm_next=lin_pm.shift(-1).ffill())
+M = pd.concat([LBc, ctx], axis=1)
 sc = StandardScaler().fit(M)
-filled = pd.DataFrame(sc.inverse_transform(IterativeImputer(max_iter=15, random_state=RNG).fit_transform(sc.transform(M))),
+filled = pd.DataFrame(sc.inverse_transform(KNNImputer(n_neighbors=10, weights="distance").fit_transform(sc.transform(M))),
                       index=M.index, columns=M.columns)
 for c in POLL:
     na = clean[c].isna()
@@ -494,7 +494,7 @@ The target is $y_t = \mathrm{PM2.5}_{t+24}$ in µg/m³. PM2.5 inputs are log-tra
 | Rolling | mean over 6/24/72 h, std and max over 24 h, 24-h difference | Episode build-up and level |
 | Co-pollutants | PM10, SO₂, NO₂, CO, O₃ at t | Shared sources (Figure 6a) |
 | Weather | temperature, pressure, dew-point depression, 24-h pressure change, 24-h rain, wind speed | Stagnation vs. ventilation |
-| Wind | u/v components from direction and speed; 24-h mean v | Southerly flow brings pollution (Figure 6b) |
+| Wind | u/v components from direction and speed; 24-h mean v | Easterly and southerly winds bring high PM2.5; north-westerly winds clean the air (Figure 6b) |
 | Calendar | hour, day-of-year (sine/cosine), weekday, weekend, heating season (15 Nov–15 Mar) | Seasonality (Figure 3) |
 | Regional | mean PM2.5 of the other 11 stations at t, and its 24-h change | High spatial correlation (Section 3.5) |
 | Cluster | day type of the previous day (Section 7.1) | Regime persistence |
@@ -605,16 +605,16 @@ pd.DataFrame(res).set_index("model").round(3)
 
 md(r"""
 ### 10.2 AutoViML
-AutoViML is run with the random-forest and XGBoost families on the same features. Its internal cross-validation shuffles rows, which is optimistic for time series; this does not bias the comparison below because every model is scored on the same chronological hold-out year that AutoViML never sees.
+AutoViML is run with the random-forest and XGBoost families on the same features. Because its randomized search on all 26,000 training hours took more than two hours on two CPU cores, AutoViML is trained on every third hour (about 8,700 rows). Adjacent hours are nearly duplicates (lag-1 autocorrelation 0.957), so little information is lost, but the baselines in Section 10.1 do see three times more rows. Its internal cross-validation shuffles rows, which is optimistic for time series; this does not bias the comparison below because every model is scored on the same chronological hold-out year that AutoViML never sees.
 """)
 code(r'''
 from autoviml.Auto_ViML import Auto_ViML
 out_dir = Path("automl_outputs/beijing"); out_dir.mkdir(parents=True, exist_ok=True)
-train_av = tr[FEATS + ["target"]].reset_index(drop=True)
+# AutoViML's randomized search on all 26k hourly rows exceeded two hours on 2 CPU cores. Adjacent hours
+# are almost duplicates (lag-1 autocorrelation 0.957), so AutoViML is trained on every third hour.
+train_av = tr[FEATS + ["target"]].iloc[::3].reset_index(drop=True)
+print("AutoViML training rows:", len(train_av), "of", len(tr))
 test_av = te[FEATS].reset_index(drop=True)
-for c in FEATS:   # keep numeric features numeric; AutoViML treats integer columns as categorical
-    if c != "prev_day_type":
-        train_av[c] = train_av[c].astype(float); test_av[c] = test_av[c].astype(float)
 train_av["prev_day_type"] = train_av.prev_day_type.astype(int).astype(str)
 test_av["prev_day_type"] = test_av.prev_day_type.astype(int).astype(str)
 automl = {}
