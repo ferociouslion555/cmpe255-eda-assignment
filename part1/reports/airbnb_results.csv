@@ -1,0 +1,7 @@
+model,RMSE (log),MAE (log),R2 (log),MAE (USD),MedAE (USD),train s
+Mean baseline,0.685,0.546,-0.0,81.741,47.65,0.0
+"Ridge (one-hot, scaled)",0.434,0.319,0.599,55.44,25.325,0.158
+HistGradientBoosting (default),0.405,0.296,0.65,52.17,22.972,0.897
+AutoViML - Random Forest,0.45,0.328,0.569,56.784,25.026,724.283
+AutoViML - XGBoost,0.425,0.31,0.615,54.44,24.31,1895.603
+AutoViML - XGBoost (AutoViML ensemble),0.428,0.313,0.609,54.78,24.304,

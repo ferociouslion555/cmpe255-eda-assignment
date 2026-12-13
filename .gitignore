@@ -1,0 +1,9 @@
+# raw Kaggle data is downloaded automatically by the notebooks
+data/raw/
+data/*.csv
+# large AutoViML intermediate files
+part1/automl_outputs/**/*train_modified.csv
+__pycache__/
+.ipynb_checkpoints/
+*.pyc
+.DS_Store

@@ -1,0 +1,16 @@
+OBS = {
+    "audit": "**Observations.** _pending_",
+    "auto_eda": "**Observations.** _pending_",
+    "trend": "**Observations.** _pending_",
+    "seasonality": "**Observations.** _pending_",
+    "stl": "**Observations.** _pending_",
+    "drivers": "**Observations.** _pending_",
+    "spatial": "**Observations.** _pending_",
+    "eda_table": "**Observations.** _pending_",
+    "anomaly": "**Observations.** _pending_",
+    "impute_bench": "**Observations.** _pending_",
+    "clusters": "**Observations.** _pending_",
+    "selection": "**Observations.** _pending_",
+    "results": "**Observations.** _pending_",
+    "summary": "**Observations.** _pending_",
+}
