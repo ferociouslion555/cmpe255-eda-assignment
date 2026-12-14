@@ -43,7 +43,11 @@ if IN_COLAB:
     pip("scikit-learn==1.5.2", "xgboost==1.6.2", "numpy<2.4", "setuptools<81", "beautifulsoup4", "emoji",
         "catboost", "textblob", "nltk", "regex", "vaderSentiment", "imbalanced-learn", "shap", "lightgbm",
         "networkx", "pandas-dq", "xlrd", "wordcloud")
-    print("First run only: Runtime > Restart session, then run all cells again.")
+    import numpy as _np_loaded
+    if tuple(map(int, _np_loaded.__version__.split(".")[:2])) >= (2, 4):
+        # The NumPy already in memory is too new for numba; the fix only applies after a restart.
+        print("Restarting the session to load the installed packages. When it reconnects, click Run all again.")
+        os.kill(os.getpid(), 9)
     # Compatibility shims for AutoViML 0.2.2 on current SciPy/IPython, and thread-based joblib
     # (AutoViML's process-based workers cannot load these shims).
     import scipy, joblib, IPython.core.display as _icd, IPython.display as _idd
