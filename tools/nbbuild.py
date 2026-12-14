@@ -36,11 +36,12 @@ if IN_COLAB:
         print(("installed: " if r.returncode == 0 else "FAILED: ") + " ".join(pkgs))
         if r.returncode: print(r.stderr[-1500:])
     # EDA libraries work on any recent Python.
-    pip("setuptools<81", "ydata-profiling", "sweetviz", "autoviz", "missingno", "pyod")
+    # numpy<2.4: Colab's preinstalled numba (used by ydata-profiling) supports NumPy <= 2.3.
+    pip("setuptools<81", "numpy<2.4", "ydata-profiling", "sweetviz", "autoviz", "missingno", "pyod")
+    print("First run only: Runtime > Restart session, then run all cells again (installs are skipped if present).")
     # AutoViML 0.2.2 needs scipy<1.12, which has no wheels for Python 3.13+.
     if sys.version_info < (3, 13):
         pip("autoviml==0.2.2", "scipy<1.12", "ipython<9")
-        print("Restart the runtime once (Runtime > Restart session), then run all cells again.")
     else:
         print(f"Python {sys.version.split()[0]}: AutoViML 0.2.2 cannot be installed here. All EDA and "
               "preparation cells run; skip the AutoViML cells (their saved outputs are in the notebook).")
