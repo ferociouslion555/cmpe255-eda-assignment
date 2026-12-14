@@ -31,9 +31,19 @@ SETUP = r'''
 import sys, subprocess, os
 IN_COLAB = "google.colab" in sys.modules
 if IN_COLAB:
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q",
-                    "autoviml==0.2.2", "autoviz", "ydata-profiling", "sweetviz",
-                    "missingno", "pyod", "scipy<1.12", "ipython<9", "setuptools<81"], check=False)
+    def pip(*pkgs):
+        r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", *pkgs], capture_output=True, text=True)
+        print(("installed: " if r.returncode == 0 else "FAILED: ") + " ".join(pkgs))
+        if r.returncode: print(r.stderr[-1500:])
+    # EDA libraries work on any recent Python.
+    pip("setuptools<81", "ydata-profiling", "sweetviz", "autoviz", "missingno", "pyod")
+    # AutoViML 0.2.2 needs scipy<1.12, which has no wheels for Python 3.13+.
+    if sys.version_info < (3, 13):
+        pip("autoviml==0.2.2", "scipy<1.12", "ipython<9")
+        print("Restart the runtime once (Runtime > Restart session), then run all cells again.")
+    else:
+        print(f"Python {sys.version.split()[0]}: AutoViML 0.2.2 cannot be installed here. All EDA and "
+              "preparation cells run; skip the AutoViML cells (their saved outputs are in the notebook).")
 
 import warnings, zipfile, urllib.request, time
 from pathlib import Path
