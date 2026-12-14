@@ -35,16 +35,22 @@ if IN_COLAB:
         r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", *pkgs], capture_output=True, text=True)
         print(("installed: " if r.returncode == 0 else "FAILED: ") + " ".join(pkgs))
         if r.returncode: print(r.stderr[-1500:])
-    # EDA libraries work on any recent Python.
     # numpy<2.4: Colab's preinstalled numba (used by ydata-profiling) supports NumPy <= 2.3.
     pip("setuptools<81", "numpy<2.4", "ydata-profiling", "sweetviz", "autoviz", "missingno", "pyod")
-    print("First run only: Runtime > Restart session, then run all cells again (installs are skipped if present).")
-    # AutoViML 0.2.2 needs scipy<1.12, which has no wheels for Python 3.13+.
-    if sys.version_info < (3, 13):
-        pip("autoviml==0.2.2", "scipy<1.12", "ipython<9")
-    else:
-        print(f"Python {sys.version.split()[0]}: AutoViML 0.2.2 cannot be installed here. All EDA and "
-              "preparation cells run; skip the AutoViML cells (their saved outputs are in the notebook).")
+    # AutoViML 0.2.2 pins scipy==1.11.4 and numpy<2, which have no wheels for Colab's Python 3.13.
+    # Install it without those pins, plus the versions of its dependencies it was written for.
+    pip("--no-deps", "autoviml==0.2.2")
+    pip("scikit-learn==1.5.2", "xgboost==1.6.2", "numpy<2.4", "setuptools<81", "beautifulsoup4", "emoji",
+        "catboost", "textblob", "nltk", "regex", "vaderSentiment", "imbalanced-learn", "shap", "lightgbm",
+        "networkx", "pandas-dq", "xlrd", "wordcloud")
+    print("First run only: Runtime > Restart session, then run all cells again.")
+    # Compatibility shims for AutoViML 0.2.2 on current SciPy/IPython, and thread-based joblib
+    # (AutoViML's process-based workers cannot load these shims).
+    import scipy, joblib, IPython.core.display as _icd, IPython.display as _idd
+    _icd.display, _icd.HTML = _idd.display, _idd.HTML
+    if not hasattr(scipy, "interp"):
+        import numpy as _np; scipy.interp = _np.interp
+    joblib.parallel_config(backend="threading")
 
 import warnings, zipfile, urllib.request, time
 from pathlib import Path

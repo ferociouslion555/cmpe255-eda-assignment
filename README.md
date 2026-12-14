@@ -56,7 +56,7 @@ To regenerate both notebooks from source and execute them headless (about 35 min
 bash tools/run_all.sh
 ```
 
-**Colab:** open a notebook from GitHub (*File → Open notebook → GitHub*) and run the first code cell; it reports which packages installed. All EDA and data-preparation cells run on Colab. AutoViML 0.2.2 cannot be installed on Python 3.13 or newer, so on such runtimes skip the AutoViML cells; their saved outputs remain in the notebook.
+**Colab:** open a notebook from GitHub (*File → Open notebook → GitHub*) and run the first code cell; it reports which packages installed. All EDA and data-preparation cells run on Colab. On Colab's Python 3.13 the first cell installs AutoViML without its outdated pins and applies small compatibility shims (tested on Python 3.13). After the first run, use *Runtime → Restart session* once and run all cells again. The AutoViML cells take roughly 10–45 minutes each on Colab's two CPUs.
 
 **Note on the AI coding agent.** The assignment allows a coding agent. I used one (Claude) to help write the notebook code. Every step is explained in the notebook markdown, and every number in the text comes from the executed output directly above it.
 
