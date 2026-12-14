@@ -51,7 +51,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
-from IPython.display import display, Markdown
+from IPython.display import display, Markdown, Image
 
 warnings.filterwarnings("ignore")
 pd.set_option("display.max_columns", 60)
@@ -98,8 +98,10 @@ def savefig(name, caption):
     """Save the current figure and print its caption in the paper's format."""
     _fig_no[0] += 1
     plt.tight_layout()
-    plt.savefig(FIG / f"{name}.png", bbox_inches="tight")
-    plt.show()
+    path = FIG / f"{name}.png"
+    plt.savefig(path, bbox_inches="tight")
+    plt.close()
+    display(Image(filename=str(path)))   # independent of the matplotlib backend (AutoViz switches it)
     display(Markdown(f"**Figure {_fig_no[0]}.** {caption}"))
 
 print("python", sys.version.split()[0], "| pandas", pd.__version__, "| data dir:", RAW.resolve())
