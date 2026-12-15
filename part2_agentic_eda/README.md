@@ -105,9 +105,9 @@ Write a markdown table summarising each EDA finding, its evidence, and the prepa
 
 ## 5. Comparison: agentic vs. manual EDA
 
-The agent was run on the Airbnb dataset with prompts A1–A3; its notebook is [`agent_notebooks/agentic_eda_airbnb.ipynb`](agent_notebooks/agentic_eda_airbnb.ipynb) (cell numbers below refer to it). The Beijing prompts (B1–B2) were not run, so the time-series rows compare against Part 1 only.
+The agent was run on both datasets. Its notebooks are [`agent_notebooks/agentic_eda_airbnb.ipynb`](agent_notebooks/agentic_eda_airbnb.ipynb) (prompts A1–A3) and [`agent_notebooks/agentic_eda_beijing.ipynb`](agent_notebooks/agentic_eda_beijing.ipynb) (prompts B1–B2); cell numbers below refer to them.
 
-**Table P2-1.** Manual (Part 1) versus agent-generated EDA on the same Airbnb data.
+**Table P2-1.** Manual (Part 1) versus agent-generated EDA on the Airbnb data.
 
 | Aspect | Part 1 (manual + auto-EDA + AutoViML) | Gemini Data Science Agent |
 |---|---|---|
@@ -125,15 +125,32 @@ The agent was run on the Airbnb dataset with prompts A1–A3; its notebook is [`
 | Follow-up analysis (A3) | — | Ranked over- and under-priced neighbourhoods, but several groups have only 5–6 test listings, so the ranking is noisy (cell 27) |
 | Errors the agent fixed itself | — | Leakage after the A2 self-critique (the scores barely changed: R² 0.5765 → 0.5765) |
 | Errors a human had to catch | — | Unused anomaly detectors and arbitrary price cap; global IQR on a skewed target; min nights > 365; truncated k search; distance in degrees |
-| Time series: chronological split | Yes | not run |
-| Time series: faults vs genuine episodes distinguished | Yes: stuck sensor, PM2.5 > PM10 with cross-station check, Hampel; Isolation Forest only diagnostic (Section 5) | not run |
-| Best hold-out score (Beijing, RMSE µg/m³, 24 h ahead) | 78.9 (R² 0.25), AutoViML random forest; persistence 96.5 | not run |
+
+**Table P2-2.** Manual (Part 1) versus agent-generated EDA on the Beijing (Dongsi) time series.
+
+| Aspect | Part 1 (manual + auto-EDA + AutoViML) | Gemini Data Science Agent |
+|---|---|---|
+| Index completeness and gap analysis | 35,064 hours, complete; 214 PM2.5 gaps, median 1 h, max 58 h | Same result: complete index, 214 gaps, median 1 h, max 58 h (cell 3) |
+| STL, ACF/PACF, ADF/KPSS | STL with yearly period on daily data; both tests indicate stationarity | STL with a 24-h period on hourly data; ADF p ≈ 0, KPSS p = 0.10, same conclusion (cell 5) |
+| Stuck-sensor rule | ≥ 6 identical hours *above* the 5th percentile; 6 PM2.5 values (detection-limit plateaus kept) | ≥ 6 identical hours with no floor; 282 hours cleared, including genuine clean-air readings at the 3 µg/m³ detection limit (cell 6) |
+| PM2.5 > PM10 conflicts | 20% tolerance; cross-station check showed PM10 was faulty in 93% of 1,106 hours, so mostly PM10 cleared | 1% tolerance; PM2.5 cleared in all 2,133 hours, no check of which sensor was wrong (cell 6) |
+| Total PM2.5 values set to missing by fault rules | 161 | 2,410 (750 → 3,160 missing) |
+| Faults vs genuine episodes | Explicit; Isolation Forest kept as a diagnostic only | Fault rules only, no statistical outlier deletion (consistent with the prompt) |
+| Imputation benchmark | 6 methods on simulated gaps drawn from the real gap-length distribution, scored by gap length | 3 methods (linear, 24-h rolling mean, forward fill) on randomly masked *single* hours; linear chosen (MAE 7.0) (cell 7) |
+| Final imputation | Linear ≤ 3 h, multivariate KNN for longer gaps | Linear interpolation for all gaps, including the 58-h gap |
+| Clustering of daily profiles | K-Means, k chosen by silhouette and interpretability (k = 4); seasonal shares; station clustering | K-Means with fixed k = 3, no model selection (cell 8) |
+| Features | Lags to 168 h, rolling stats, co-pollutants, weather, wind u/v, pressure change, calendar, regional mean, previous day type (35 kept) | Lags 1–24 h, rolling stats, calendar, wind u/v, weather (20); no co-pollutants or regional information (cell 9) |
+| Chronological split / leakage | Yes; only measured targets scored | Yes, test = last 12 months; causal forward-fill of features. Targets are taken from the imputed series, so interpolated values are scored as ground truth |
+| Persistence baseline | Value at *t* (RMSE 96.5) | Value at *t − 24* used to predict *t + 24*, a 48-hour persistence, although the code comment says "current PM2.5 at t". RMSE 112.3 inflates the agent's apparent gain (cell 10) |
+| Best 24-h forecast | **RMSE 78.9 µg/m³**, AutoViML random forest | RMSE 80.8 µg/m³, random forest; LightGBM 81.1 (cell 10). Not strictly comparable: different scored hours |
+| Errors a human had to catch | — | Wrong persistence lag; no detection-limit exception; PM2.5 cleared on every PM2.5 > PM10 conflict; single-hour masking favours linear imputation; fixed k; imputed values used as targets |
 
 ## 6. Observations
 
-1. **Speed and coverage.** From one detailed prompt, the agent produced a complete, runnable notebook covering all nine requested steps in minutes. The plan-then-execute interface makes its intended steps visible before any code runs.
-2. **It follows instructions literally.** When the prompt named a check (missingness against `number_of_reviews`), the agent ran it correctly and imputed `reviews_per_month` with zero. When the prompt asked for two anomaly detectors, it ran both but did not base the removal on either, and the IQR rule was applied to the raw, highly skewed price.
-3. **Judgement calls are the weak point.** The k range for clustering stopped where the silhouette was still increasing, the distance feature was computed in degrees, and invalid minimum stays were missed. None of these raises an error, so none was corrected by the agent's self-repair loop.
-4. **Self-critique helps, but only partly.** Prompt A2 found and fixed a real leakage issue (scaling, clustering and feature selection fitted before the split). It did not revisit the cleaning decisions in item 2.
-5. **Accuracy.** The agent's best model (R² 0.577) is clearly below the Part 1 best (R² 0.650) on the same data and target. The gap is consistent with Part 1's richer features (out-of-fold neighbourhood encoding, behavioural segments) and more careful cleaning.
-6. **Conclusion.** The agent is a fast and useful first draft. Its output is reliable where the prompt states exactly what to check, and it needs human review wherever a decision depends on the data's semantics.
+1. **Speed and coverage.** From one detailed prompt per dataset, the agent produced complete, runnable notebooks covering every requested step in minutes. The plan-then-execute interface makes its intended steps visible before any code runs.
+2. **Mechanical steps are reliable.** Where a step has one correct procedure (index completeness, gap statistics, stationarity tests, a chronological split, causal rolling features), the agent's results match Part 1 exactly, including 214 gaps with a maximum of 58 h and the same ADF/KPSS conclusion.
+3. **Judgement calls are the weak point.** On Airbnb it ran two anomaly detectors and then removed rows with an arbitrary price cap; on Beijing it cleared PM2.5 in all 2,133 PM2.5 > PM10 conflicts and in detection-limit plateaus. That turned 750 missing values into 3,160, whereas the cross-station check in Part 1 showed PM10 was the faulty sensor in 93% of conflicts.
+4. **Subtle errors pass silently.** The Beijing persistence baseline uses the value from 24 hours *before* the current hour, so it is a 48-hour persistence, contradicting the code's own comment. Likewise the benchmark masks single hours, which favours linear interpolation. None of these raise an error, so the agent's self-repair loop cannot catch them.
+5. **Self-critique helps, but only partly.** Prompt A2 found and fixed a real leakage issue on Airbnb (scaling, clustering and feature selection fitted before the split). It did not revisit cleaning decisions.
+6. **Accuracy.** On Airbnb the agent's best model (R² 0.577) is clearly below Part 1 (R² 0.650). On Beijing its best RMSE (80.8 µg/m³) is close to Part 1 (78.9), helped by the strong signal in lagged PM2.5, but it relies on imputed targets and an inflated baseline.
+7. **Conclusion.** The agent is a fast and useful first draft. It is reliable for standard, well-specified procedures, but it needs human review wherever a decision depends on the data's semantics or on the evaluation protocol.
