@@ -105,31 +105,35 @@ Write a markdown table summarising each EDA finding, its evidence, and the prepa
 
 ## 5. Comparison: agentic vs. manual EDA
 
-Fill in this table after running the agent (the Part 1 column is already complete). The *Agent* column should quote what the agent actually did, citing the cell number in the saved notebook.
+The agent was run on the Airbnb dataset with prompts A1–A3; its notebook is [`agent_notebooks/agentic_eda_airbnb.ipynb`](agent_notebooks/agentic_eda_airbnb.ipynb) (cell numbers below refer to it). The Beijing prompts (B1–B2) were not run, so the time-series rows compare against Part 1 only.
 
-**Table P2-1.** Manual (Part 1) versus agent-generated EDA on the same data.
+**Table P2-1.** Manual (Part 1) versus agent-generated EDA on the same Airbnb data.
 
-| Aspect | Part 1 (manual + AutoEDA + AutoViML) | Gemini Data Science Agent |
+| Aspect | Part 1 (manual + auto-EDA + AutoViML) | Gemini Data Science Agent |
 |---|---|---|
-| Time to a first complete EDA | about 1 day of work | _minutes_ |
-| Structural missingness of `last_review` identified | Yes (Section 3.1) | _yes/no, cell #_ |
-| Invalid values handled ($0 price, min nights > 365) | Removed, logged in Table 6 | _…_ |
-| Anomaly method | IQR + Isolation Forest + LOF, majority vote (133 removed) | _…_ |
-| Imputation choice justified by an experiment | Yes, masked benchmark (Table 9) | _…_ |
-| Clustering | Spatial + behavioural K-Means, silhouette-selected | _…_ |
-| Leakage control (target encoding, split before encoding) | Out-of-fold encoding after split | _…_ |
-| Time series: chronological split | Yes | _…_ |
-| Time series: faults vs genuine episodes distinguished | Yes: stuck-sensor, PM2.5 > PM10 with cross-station check, Hampel; Isolation Forest only diagnostic (Section 5) | _…_ |
-| Best hold-out score (Airbnb, RMSE on log price) | 0.405 (R² 0.650), HistGradientBoosting; AutoViML XGBoost 0.42 | _…_ |
-| Best hold-out score (Beijing, RMSE µg/m³, 24 h ahead) | 78.9 (R² 0.25), AutoViML random forest; persistence 96.5 | _…_ |
-| Errors the agent made and fixed itself | — | _…_ |
-| Errors a human had to catch | — | _…_ |
+| Time to a first complete EDA | about one day of work | minutes, from a single prompt (A1) |
+| Semantic column types | Audit table (Table 1) | Yes, semantic-type table (cell 3) |
+| Structural missingness of `last_review` identified | Yes (Section 3.1) | Yes, when prompted: confirmed all 10,052 missing values have zero reviews (cell 5) |
+| Imputation of review fields | `reviews_per_month` → 0; `last_review` → days since last review + `has_reviews` flag | `reviews_per_month` → 0 (correct); `last_review` → dummy far-past date, no indicator (cell 14) |
+| Imputation choice backed by an experiment | Yes, masked benchmark of three imputers (Table 9) | No; rule-based only |
+| Invalid values ($0 price, min nights > 365) | Both removed (25 rows, Table 6) | $0 removed; min nights > 365 not handled |
+| Anomaly method | IQR on log price per room type + Isolation Forest + LOF, majority vote; 133 removed | Global IQR on raw price flagged 2,972 (6%) and Isolation Forest flagged 978, but **neither was used**: rows were removed with a hand-picked cap 0 < price < 2,500 (88 removed, cell 12) |
+| Clustering | Spatial (k = 12) and behavioural (k = 3) K-Means; silhouette over a wide k range | Spatial K-Means only; k searched over 2–5 and k = 5 chosen at the edge of the range while the silhouette was still rising (cell 16) |
+| Feature engineering | Haversine distances (km), keywords, out-of-fold neighbourhood encoding, cluster labels | Euclidean distance to Times Square in degrees, title length/keywords, log transforms, cluster dummies |
+| Leakage control | Split before any target-based or fitted step | First version fitted scaling, clustering and mutual information on all rows; prompt A2 made it re-do these on the training split only (cells 21–25) |
+| Best hold-out score (RMSE on log price) | **0.405 (R² 0.650)**, HistGradientBoosting; AutoViML XGBoost 0.42 | 0.438 (R² 0.577), Gradient Boosting (cell 25) |
+| Follow-up analysis (A3) | — | Ranked over- and under-priced neighbourhoods, but several groups have only 5–6 test listings, so the ranking is noisy (cell 27) |
+| Errors the agent fixed itself | — | Leakage after the A2 self-critique (the scores barely changed: R² 0.5765 → 0.5765) |
+| Errors a human had to catch | — | Unused anomaly detectors and arbitrary price cap; global IQR on a skewed target; min nights > 365; truncated k search; distance in degrees |
+| Time series: chronological split | Yes | not run |
+| Time series: faults vs genuine episodes distinguished | Yes: stuck sensor, PM2.5 > PM10 with cross-station check, Hampel; Isolation Forest only diagnostic (Section 5) | not run |
+| Best hold-out score (Beijing, RMSE µg/m³, 24 h ahead) | 78.9 (R² 0.25), AutoViML random forest; persistence 96.5 | not run |
 
-## 6. Expected observations
+## 6. Observations
 
-These are hypotheses to check during the run. Replace them with what actually happened.
-
-* The agent produces a standard EDA (distributions, heat map, boxplots) faster than a manual workflow, but tends to treat every missing value as random and to fill `reviews_per_month` with the mean or median instead of zero.
-* Agents typically remove outliers with a single global IQR rule. For the Beijing data, such a rule deletes genuine winter smog episodes, so prompt B1 explicitly asks the agent to separate faults from episodes. Record whether it does so.
-* Random `train_test_split` on time-series data is a common agent error. Prompt B2 tests whether the agent detects and fixes it.
-* Prompts that state the evaluation protocol (metric, split, horizon) produce more trustworthy notebooks than open prompts such as "analyse this data".
+1. **Speed and coverage.** From one detailed prompt, the agent produced a complete, runnable notebook covering all nine requested steps in minutes. The plan-then-execute interface makes its intended steps visible before any code runs.
+2. **It follows instructions literally.** When the prompt named a check (missingness against `number_of_reviews`), the agent ran it correctly and imputed `reviews_per_month` with zero. When the prompt asked for two anomaly detectors, it ran both but did not base the removal on either, and the IQR rule was applied to the raw, highly skewed price.
+3. **Judgement calls are the weak point.** The k range for clustering stopped where the silhouette was still increasing, the distance feature was computed in degrees, and invalid minimum stays were missed. None of these raises an error, so none was corrected by the agent's self-repair loop.
+4. **Self-critique helps, but only partly.** Prompt A2 found and fixed a real leakage issue (scaling, clustering and feature selection fitted before the split). It did not revisit the cleaning decisions in item 2.
+5. **Accuracy.** The agent's best model (R² 0.577) is clearly below the Part 1 best (R² 0.650) on the same data and target. The gap is consistent with Part 1's richer features (out-of-fold neighbourhood encoding, behavioural segments) and more careful cleaning.
+6. **Conclusion.** The agent is a fast and useful first draft. Its output is reliable where the prompt states exactly what to check, and it needs human review wherever a decision depends on the data's semantics.
