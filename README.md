@@ -11,7 +11,7 @@ This repository contains both parts of the EDA assignment:
 
 | Video | Content | Link |
 |---|---|---|
-| 1 | Part 1(i): Airbnb notebook code walkthrough and user journey | _add YouTube link_ |
+| 1 | Part 1(i): Airbnb notebook code walkthrough and user journey | [Watch on YouTube](https://www.youtube.com/watch?v=6tTNK4U3mpM) |
 | 2 | Part 1(ii): Beijing time-series notebook code walkthrough and user journey | _add YouTube link_ |
 | 3 | Part 2: Agentic EDA with the Gemini Data Science Agent (live user journey) | _add YouTube link_ |
 
